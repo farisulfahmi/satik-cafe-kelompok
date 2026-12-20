@@ -1,18 +1,19 @@
 <?php
 
+use App\Http\Controllers\MenuCategoryController;
+use App\Http\Controllers\MenuController;
+use App\Http\Controllers\PublicMenuController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-// Tampilkan halaman dashboard saat membuka URL utama /
-Route::get('/', function () {
-    return view('owner.dashboard');
-})->middleware(['auth', 'role:owner'])->name('public.landing');
+// Halaman publik Menu QR & Profil UMKM (bisa diakses tanpa login)
+Route::get('/', [PublicMenuController::class, 'index'])->name('public.landing');
 
-// Atau jika ingin /dashboard juga mengarah ke halaman yang sama
+// Dashboard setelah login (semua peran terautentikasi: owner, head_barista, barista)
 Route::get('/dashboard', function () {
     return view('owner.dashboard');
-})->middleware(['auth', 'role:owner'])->name('dashboard');
+})->middleware('auth')->name('dashboard');
 
 // Autentikasi staf
 Route::middleware('guest')->group(function () {
@@ -28,6 +29,7 @@ Route::middleware('guest')->group(function () {
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
             $request->session()->regenerate();
+
             return redirect()->intended(route('dashboard'));
         }
 
@@ -44,3 +46,9 @@ Route::post('/logout', function (Request $request) {
 
     return redirect()->route('login');
 })->middleware('auth')->name('logout');
+
+// CRUD Master Data Kategori & Menu (khusus owner; barista & head_barista diblokir jika belum ditambahkan)
+Route::middleware(['auth', 'role:owner'])->group(function () {
+    Route::resource('categories', MenuCategoryController::class)->except(['show']);
+    Route::resource('menus', MenuController::class)->except(['show']);
+});
